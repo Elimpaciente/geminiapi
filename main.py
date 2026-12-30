@@ -13,7 +13,7 @@ setattr(app.json, "ensure_ascii", False)
 MODEL_NAME = "gemini-web"
 CORS = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
 }
 
@@ -219,11 +219,16 @@ def health():
     return json_response({"ok": True, "model": MODEL_NAME, "service": "GemChat"})
 
 
-@app.route("/chat", methods=["GET", "OPTIONS"])
+@app.route("/chat", methods=["GET", "POST", "OPTIONS"])
 def chat():
     if request.method == "OPTIONS":
         return json_response({}, 204)
-    prompt = request.args.get("prompt", "").strip()
+    prompt = ""
+    if request.method == "POST" and request.is_json:
+        body = request.get_json(silent=True) or {}
+        prompt = str(body.get("prompt") or body.get("message") or "").strip()
+    if not prompt:
+        prompt = request.args.get("prompt", request.args.get("message", "")).strip()
     if not prompt:
         return json_response({"success": False, "message": "Prompt parameter required"}, 400)
     if len(prompt) > 8_000:
